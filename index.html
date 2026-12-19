@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#176CB4">
+<meta name="robots" content="noindex, nofollow">
+<title>Drops · Distrosol</title>
+<style>
+  :root{
+    --azul:#176CB4; --azul-osc:#2F5597; --azul-sup:#8FAADC; --aqua:#85CED1; --aqua-suave:#E3F4F5;
+    --fondo:#F2F2F2; --blanco:#fff; --arena:#E6E0DB; --taupe:#C0B8AB;
+    --texto:#1F2328; --gris:#6B6B6B; --linea:#DDD8D2;
+    --ok-bg:#E2F0D9; --ok:#385724; --mal-bg:#FBE5D6; --mal:#C00000; --amar-bg:#FFF2CC; --amar:#806000;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--fondo);color:var(--texto);
+    font-family:Calibri,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:16px}
+  button{font:inherit;color:inherit}
+  .app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+  header.barra{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 12px;display:flex;align-items:center;gap:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .volver{background:rgba(255,255,255,.16);border:0;border-radius:10px;width:38px;height:38px;
+    display:grid;place-items:center;cursor:pointer;flex:none}
+  .volver svg{width:20px;height:20px}
+  .titulos{min-width:0;flex:1}
+  .titulos h1{margin:0;font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .titulos p{margin:2px 0 0;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main{flex:1;padding:14px 14px 24px}
+  footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom));font-size:12px;color:var(--gris);text-align:center}
+  .oculto{display:none!important}
+
+  /* Ingreso */
+  .ingreso{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:28px 22px;
+    background:linear-gradient(160deg,var(--azul) 0%,var(--azul-osc) 100%);color:#fff}
+  .ingreso .marca{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+  .ingreso h2{font-size:30px;margin:6px 0 4px}
+  .ingreso p{margin:0 0 22px;opacity:.9}
+  .campo{display:flex;flex-direction:column;gap:8px}
+  .campo input{padding:14px 14px;border-radius:12px;border:0;font-size:17px;outline:none}
+  .campo input:focus{box-shadow:0 0 0 3px var(--aqua)}
+  .btn{background:var(--aqua);color:#08343A;border:0;border-radius:12px;padding:14px;font-weight:700;font-size:16px;cursor:pointer}
+  .btn:disabled{opacity:.6}
+  .error{background:var(--mal-bg);color:var(--mal);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
+
+  /* Listas */
+  .seccion{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gris);margin:18px 4px 8px}
+  .seccion:first-child{margin-top:4px}
+  .tarjeta{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--blanco);
+    border:1px solid var(--linea);border-radius:14px;padding:13px 14px;margin-bottom:8px;cursor:pointer}
+  .tarjeta:active{background:var(--aqua-suave)}
+  .avatar{width:40px;height:40px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;
+    font-weight:700;font-size:15px;flex:none}
+  .cuerpo{min-width:0;flex:1}
+  .cuerpo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cuerpo span{display:block;font-size:13px;color:var(--gris);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .flecha{color:var(--taupe);flex:none}
+  .ruta-num{width:46px;height:46px;border-radius:12px;background:var(--azul-osc);color:#fff;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;flex:none;line-height:1}
+  .ruta-num small{font-size:10px;opacity:.8}
+  .ruta-num strong{font-size:18px}
+  .indicadores{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .chip.ok{background:var(--ok-bg);color:var(--ok)}
+  .chip.mal{background:var(--mal-bg);color:var(--mal)}
+  .chip.neu{background:var(--arena);color:#4A4540}
+  .chip.aqua{background:var(--aqua-suave);color:#0B5C63}
+
+  /* Resumen ruta */
+  .resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .kpi{background:var(--blanco);border:1px solid var(--linea);border-radius:12px;padding:10px;text-align:center}
+  .kpi strong{display:block;font-size:22px}
+  .kpi span{font-size:12px;color:var(--gris)}
+  .kpi.mal strong{color:var(--mal)}
+  .buscador{position:relative;margin-bottom:10px}
+  .buscador input{width:100%;padding:12px 12px 12px 38px;border-radius:12px;border:1px solid var(--linea);font-size:16px;background:#fff}
+  .buscador svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--gris)}
+  .filtros{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
+  .filtro{border:1px solid var(--linea);background:#fff;border-radius:999px;padding:7px 12px;font-size:14px;white-space:nowrap;cursor:pointer}
+  .filtro.activo{background:var(--azul);border-color:var(--azul);color:#fff}
+  .vacio{text-align:center;color:var(--gris);padding:30px 10px}
+  .orden{font-size:11px;color:var(--gris);width:24px;text-align:center;flex:none}
+
+  /* Detalle cliente */
+  .ficha{background:var(--blanco);border:1px solid var(--linea);border-radius:14px;padding:14px;margin-bottom:12px}
+  .ficha h2{margin:0;font-size:19px}
+  .ficha .sub{color:var(--gris);font-size:14px;margin-top:3px}
+  .ficha dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 0;font-size:14px}
+  .ficha dt{color:var(--gris)}
+  .ficha dd{margin:0}
+  .alerta{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px;display:flex;gap:10px;align-items:flex-start}
+  .alerta.mal{background:var(--mal-bg);color:var(--mal)}
+  .alerta.ok{background:var(--ok-bg);color:var(--ok)}
+  .alerta.neu{background:var(--amar-bg);color:var(--amar)}
+  .alerta b{display:block}
+  .segmento{background:var(--blanco);border:1px solid var(--linea);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .segmento .cab{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--taupe);color:#2B2621}
+  .segmento .cab h3{margin:0;font-size:14px;letter-spacing:.06em}
+  .accion{padding:11px 14px;border-top:1px solid var(--linea)}
+  .accion:first-of-type{border-top:0}
+  .accion .fila{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .accion .nom{font-weight:700;font-size:15px}
+  .accion .chess{font-size:12px;color:var(--gris);margin-top:2px}
+  .escala{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
+  .tramo{font-size:12px;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:3px 7px}
+  .sin{padding:12px 14px;font-size:14px}
+  .sin.mal{color:var(--mal);font-weight:700}
+  .sin.neu{color:var(--gris)}
+  .cambiar{background:none;border:0;color:#fff;text-decoration:underline;font-size:13px;cursor:pointer;padding:6px;flex:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Ingreso -->
+  <section id="vIngreso" class="ingreso oculto">
+    <div class="marca">Distrosol · Cuyo</div>
+    <h2>Drops por cliente</h2>
+    <p>Ingresá la contraseña que te pasó tu supervisor. Solo se pide la primera vez.</p>
+    <form id="fIngreso" class="campo" autocomplete="off">
+      <input id="iClave" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+      <button class="btn" id="bIngresar" type="submit">Ingresar</button>
+    </form>
+    <div id="eIngreso" class="error oculto"></div>
+  </section>
+
+  <!-- App -->
+  <section id="vApp" class="oculto" style="display:flex;flex-direction:column;min-height:100vh">
+    <header class="barra">
+      <button class="volver oculto" id="bVolver" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="titulos"><h1 id="tTitulo">Drops</h1><p id="tSub"></p></div>
+      <button class="cambiar oculto" id="bCambiar">Cambiar</button>
+    </header>
+    <main id="contenido"></main>
+    <footer id="pie"></footer>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+const LS_CLAVE='drops_clave', LS_PROM='drops_promotor';
+const $=id=>document.getElementById(id);
+let DB=null, A=[];
+
+/* ---------- utilidades ---------- */
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const iniciales=n=>String(n||'').split(' ').filter(Boolean).slice(0,2).map(p=>p[0]).join('');
+const titulo=s=>String(s||'').toLowerCase().replace(/(^|\s|\/)\S/g,m=>m.toUpperCase());
+const flecha='<svg class="flecha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
+function guardar(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function leer(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function borrar(k){try{localStorage.removeItem(k)}catch(e){}}
+
+/* ---------- datos cifrados ---------- */
+async function obtenerArchivo(){
+  if(window.DATOS_EMBED) return window.DATOS_EMBED;
+  const r=await fetch('datos.enc.json?v='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('No se pudo descargar la base ('+r.status+').');
+  return r.json();
+}
+async function descifrar(archivo,clave){
+  const te=new TextEncoder();
+  const base=await crypto.subtle.importKey('raw',te.encode(clave),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(archivo.sal),iterations:archivo.iter,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const plano=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(archivo.iv)},key,unb64(archivo.datos));
+  let bytes=new Uint8Array(plano);
+  if(archivo.gzip){
+    const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes=new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/* ---------- lógica de negocio ---------- */
+// Un cliente "aplica" si tiene al menos una acción por subcanal (K+T, AS o REF base).
+const aplica=c=>c.a.some(i=>A[i].k==='S');
+const tiene=(c,seg)=>c.a.some(i=>A[i].s===seg);
+function estado(c){
+  if(!aplica(c)) return {aplica:false,core:false,lat:false};
+  return {aplica:true,core:tiene(c,'CORE'),lat:tiene(c,'LATONES')};
+}
+function etiquetaCore(c){
+  const x=c.a.map(i=>A[i]).find(a=>a.s==='CORE');
+  if(!x) return null;
+  return x.t?('CORE T'+x.t):'CORE';
+}
+function etiquetaLat(c){
+  const x=c.a.map(i=>A[i]).find(a=>a.s==='LATONES');
+  if(!x) return null;
+  return x.d?('LATONES · drop '+x.d):'LATONES';
+}
+function chipsCliente(c){
+  const e=estado(c);
+  if(!e.aplica) return '<span class="chip neu">Sin acciones para su subcanal</span>';
+  const ec=etiquetaCore(c), el=etiquetaLat(c);
+  return (ec?'<span class="chip ok">'+esc(ec)+'</span>':'<span class="chip mal">Sin CORE</span>')+
+         (el?'<span class="chip ok">'+esc(el)+'</span>':'<span class="chip mal">Sin LATONES</span>');
+}
+function contar(lista){
+  let sc=0,sl=0;
+  lista.forEach(c=>{const e=estado(c); if(e.aplica){ if(!e.core)sc++; if(!e.lat)sl++; }});
+  return {n:lista.length,sc,sl};
+}
+
+/* ---------- navegación (hash) ---------- */
+function ir(ruta){ location.hash=ruta; }
+window.addEventListener('hashchange',render);
+$('bVolver').onclick=()=>history.back();
+$('bCambiar').onclick=()=>{borrar(LS_PROM); ir('#/');};
+
+function cabecera(t,s,volver,cambiar){
+  $('tTitulo').textContent=t; $('tSub').textContent=s||'';
+  $('bVolver').classList.toggle('oculto',!volver);
+  $('bCambiar').classList.toggle('oculto',!cambiar);
+  window.scrollTo(0,0);
+}
+
+function render(){
+  if(!DB) return;
+  const p=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
+  if(!p.length){
+    const guard=leer(LS_PROM);
+    if(guard && DB.promotores.some(x=>String(x.z)===guard)){ location.replace('#/p/'+guard); return; }
+    return vistaPromotores();
+  }
+  if(p[0]==='p'&&p.length===2) return vistaRutas(Number(p[1]));
+  if(p[0]==='p'&&p.length===3) return vistaClientes(Number(p[1]),p[2]);
+  if(p[0]==='c'&&p.length===2) return vistaCliente(p[1]);
+  ir('#/');
+}
+
+function vistaPromotores(){
+  cabecera('¿Quién sos?','Elegí tu nombre',false,false);
+  const porSpv={};
+  DB.promotores.forEach(x=>{(porSpv[x.s||'SIN SUPERVISOR']=porSpv[x.s||'SIN SUPERVISOR']||[]).push(x);});
+  let h='';
+  Object.keys(porSpv).forEach(s=>{
+    h+='<div class="seccion">'+esc(titulo(s))+'</div>';
+    porSpv[s].forEach(x=>{
+      const n=x.r.reduce((a,r)=>a+r.n,0);
+      h+='<button class="tarjeta" data-z="'+x.z+'"><div class="avatar">'+esc(iniciales(x.n))+'</div>'+
+         '<div class="cuerpo"><b>'+esc(titulo(x.n))+'</b><span>Promotor '+x.z+' · '+n+' clientes</span></div>'+flecha+'</button>';
+    });
+  });
+  $('contenido').innerHTML=h;
+  $('contenido').querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{guardar(LS_PROM,b.dataset.z);ir('#/p/'+b.dataset.z);});
+}
+
+function vistaRutas(z){
+  const pr=DB.promotores.find(x=>x.z===z); if(!pr) return ir('#/');
+  guardar(LS_PROM,String(z));
+  cabecera(titulo(pr.n),'Promotor '+z+(pr.s?' · SPV '+titulo(pr.s):''),false,true);
+  const delProm=DB.clientes.filter(c=>c.z===z);
+  const tot=contar(delProm);
+  let h='<div class="resumen"><div class="kpi"><strong>'+tot.n+'</strong><span>Clientes</span></div>'+
+        '<div class="kpi'+(tot.sc?' mal':'')+'"><strong>'+tot.sc+'</strong><span>Sin CORE</span></div>'+
+        '<div class="kpi'+(tot.sl?' mal':'')+'"><strong>'+tot.sl+'</strong><span>Sin LATONES</span></div></div>';
+  h+='<div class="seccion">Tus rutas</div>';
+  pr.r.forEach(r=>{
+    const k=contar(delProm.filter(c=>c.r===r.ruta));
+    h+='<button class="tarjeta" data-r="'+esc(r.ruta)+'"><div class="ruta-num"><small>RUTA</small><strong>'+esc(r.ruta)+'</strong></div>'+
+       '<div class="cuerpo"><b>'+esc(r.dias||('Ruta '+r.ruta))+'</b><span>'+k.n+' clientes</span>'+
+       '<div class="indicadores">'+(k.sc?'<span class="chip mal">'+k.sc+' sin CORE</span>':'<span class="chip ok">CORE completo</span>')+
+       (k.sl?'<span class="chip mal">'+k.sl+' sin LATONES</span>':'<span class="chip ok">LATONES completo</span>')+'</div></div>'+flecha+'</button>';
+  });
+  $('contenido').innerHTML=h;
+  $('contenido').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>ir('#/p/'+z+'/'+encodeURIComponent(b.dataset.r)));
+}
+
+let filtroActual='todos', textoActual='';
+function vistaClientes(z,ruta){
+  const pr=DB.promotores.find(x=>x.z===z); if(!pr) return ir('#/');
+  const rr=pr.r.find(r=>r.ruta===ruta);
+  cabecera('Ruta '+ruta+(rr&&rr.dias?' · '+rr.dias:''),titulo(pr.n),true,false);
+  const lista=DB.clientes.filter(c=>c.z===z&&c.r===ruta).sort((a,b)=>(a.o-b.o)||a.rs.localeCompare(b.rs));
+  const k=contar(lista);
+  $('contenido').innerHTML=
+    '<div class="resumen"><div class="kpi"><strong>'+k.n+'</strong><span>Clientes</span></div>'+
+    '<div class="kpi'+(k.sc?' mal':'')+'"><strong>'+k.sc+'</strong><span>Sin CORE</span></div>'+
+    '<div class="kpi'+(k.sl?' mal':'')+'"><strong>'+k.sl+'</strong><span>Sin LATONES</span></div></div>'+
+    '<div class="buscador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+    '<input id="iBuscar" type="search" placeholder="Buscar por nombre, código o calle" value="'+esc(textoActual)+'"></div>'+
+    '<div class="filtros">'+[['todos','Todos'],['core','Sin CORE'],['lat','Sin LATONES'],['falta','Sin CORE o LATONES']]
+      .map(f=>'<button class="filtro'+(filtroActual===f[0]?' activo':'')+'" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div>'+
+    '<div id="lista"></div>';
+  const pintar=()=>{
+    const q=textoActual.trim().toUpperCase();
+    const vis=lista.filter(c=>{
+      const e=estado(c);
+      if(filtroActual==='core'&&!(e.aplica&&!e.core)) return false;
+      if(filtroActual==='lat'&&!(e.aplica&&!e.lat)) return false;
+      if(filtroActual==='falta'&&!(e.aplica&&(!e.core||!e.lat))) return false;
+      return !q||c.c.includes(q)||c.rs.includes(q)||c.fa.includes(q)||c.d.includes(q);
+    });
+    $('lista').innerHTML=vis.length?vis.map(c=>
+      '<button class="tarjeta" data-c="'+esc(c.c)+'"><div class="cuerpo">'+
+      '<b>'+esc(titulo(c.fa||c.rs))+'</b><span>'+esc(c.c)+' · '+esc(titulo(c.fa?c.rs:c.d))+'</span>'+
+      '<div class="indicadores">'+chipsCliente(c)+'</div></div>'+flecha+'</button>').join('')
+      :'<div class="vacio">No hay clientes con ese filtro.</div>';
+    $('lista').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ir('#/c/'+encodeURIComponent(b.dataset.c)));
+  };
+  $('iBuscar').oninput=e=>{textoActual=e.target.value;pintar();};
+  $('contenido').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+    filtroActual=b.dataset.f;
+    $('contenido').querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('activo',x===b));
+    pintar();
+  });
+  pintar();
+}
+
+function vistaCliente(cod){
+  const c=DB.clientes.find(x=>x.c===cod); if(!c) return ir('#/');
+  const pr=DB.promotores.find(x=>x.z===c.z);
+  cabecera(titulo(c.fa||c.rs),'Cliente '+c.c,true,false);
+  const e=estado(c);
+  let h='<div class="ficha"><h2>'+esc(titulo(c.fa||c.rs))+'</h2><div class="sub">'+esc(c.fa?titulo(c.rs):'')+'</div><dl>'+
+        '<dt>Código</dt><dd>'+esc(c.c)+'</dd><dt>Domicilio</dt><dd>'+esc(titulo(c.d))+(c.l?' · '+esc(titulo(c.l)):'')+'</dd>'+
+        '<dt>Subcanal</dt><dd>'+esc(c.sc)+' · '+esc(titulo(c.sd))+'</dd>'+
+        '<dt>Ruta</dt><dd>'+esc(c.r)+(pr?' · '+esc(titulo(pr.n)):'')+(c.o?' · orden '+c.o:'')+'</dd></dl></div>';
+  if(!e.aplica){
+    h+='<div class="alerta neu"><div><b>Sin acciones escalonadas para este subcanal</b>Los descuentos especiales y adicionales se van a sumar en una próxima versión.</div></div>';
+  }else if(!e.core||!e.lat){
+    const f=[]; if(!e.core)f.push('CORE'); if(!e.lat)f.push('LATONES');
+    h+='<div class="alerta mal"><div><b>No tiene drop de '+f.join(' ni de ')+'</b>Avisale a tu supervisor para revisar si corresponde asignarlo.</div></div>';
+  }else{
+    h+='<div class="alerta ok"><div><b>Tiene drop de CORE y de LATONES</b></div></div>';
+  }
+  DB.segmentos.forEach(seg=>{
+    const acc=c.a.map(i=>A[i]).filter(a=>a.s===seg)
+      .sort((x,y)=>String(x.g).localeCompare(String(y.g)));
+    if(!acc.length && (seg==='OTRAS')) return;
+    h+='<div class="segmento"><div class="cab"><h3>'+seg+'</h3>'+(acc.length?'<span class="chip ok">'+acc.length+(acc.length>1?' acciones':' acción')+'</span>':'')+'</div>';
+    if(!acc.length){
+      const critico=e.aplica&&(seg==='CORE'||seg==='LATONES');
+      h+='<div class="sin '+(critico?'mal':'neu')+'">'+(critico?'Sin drop asignado':'No tiene acciones de este segmento')+'</div>';
+    }
+    acc.forEach(a=>{
+      let det='';
+      if(a.t) det='<span class="chip aqua">Tier '+a.t+'</span>';
+      if(a.d) det='<span class="chip aqua">Drop '+a.d+' bulto'+(a.d>1?'s':'')+'</span>';
+      const tramos=a.e?a.e.split('|').map(t=>'<span class="tramo">'+esc(t.trim())+'</span>').join(''):'';
+      h+='<div class="accion"><div class="fila"><div class="nom">'+esc(titulo(a.g))+'</div>'+det+'</div>'+
+         '<div class="chess">'+esc(a.n)+'</div>'+(tramos?'<div class="escala">'+tramos+'</div>':'')+'</div>';
+    });
+    h+='</div>';
+  });
+  $('contenido').innerHTML=h;
+}
+
+/* ---------- arranque ---------- */
+function fechaTxt(iso){
+  const d=new Date(iso); if(isNaN(d)) return '';
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function mostrarApp(){
+  A=DB.acciones;
+  $('vIngreso').classList.add('oculto'); $('vApp').classList.remove('oculto');
+  $('pie').textContent='Datos actualizados al '+fechaTxt(DB.generado)+' · Uso interno Distrosol';
+  render();
+}
+function mostrarIngreso(msg){
+  $('vApp').classList.add('oculto'); $('vIngreso').classList.remove('oculto');
+  $('eIngreso').classList.toggle('oculto',!msg); $('eIngreso').textContent=msg||'';
+}
+let ARCH=null;
+async function iniciar(){
+  try{ ARCH=await obtenerArchivo(); }
+  catch(err){ mostrarIngreso('No se pudo cargar la base. Revisá tu conexión e intentá de nuevo.'); return; }
+  const guardada=leer(LS_CLAVE);
+  if(guardada){
+    try{ DB=await descifrar(ARCH,guardada); return mostrarApp(); }
+    catch(e){ borrar(LS_CLAVE); return mostrarIngreso('La contraseña cambió. Ingresá la nueva.'); }
+  }
+  mostrarIngreso();
+}
+$('fIngreso').onsubmit=async ev=>{
+  ev.preventDefault();
+  const clave=$('iClave').value; if(!clave) return;
+  $('bIngresar').disabled=true; $('bIngresar').textContent='Verificando…';
+  try{
+    if(!ARCH) ARCH=await obtenerArchivo();
+    DB=await descifrar(ARCH,clave);
+    guardar(LS_CLAVE,clave); $('iClave').value='';
+    mostrarApp();
+  }catch(e){ mostrarIngreso('Contraseña incorrecta.'); }
+  finally{ $('bIngresar').disabled=false; $('bIngresar').textContent='Ingresar'; }
+};
+iniciar();
+})();
+</script>
+</body>
+</html>

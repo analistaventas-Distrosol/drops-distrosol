@@ -1,0 +1,5 @@
+# Nunca subir bases crudas al repositorio: solo datos.enc.json (cifrado)
+*.xlsx
+*.xls
+*.csv
+base.json

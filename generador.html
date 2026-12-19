@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Generador de datos · Drops Distrosol</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="core.js"></script>
+<style>
+  :root{--azul:#176CB4;--azul-osc:#2F5597;--aqua:#85CED1;--fondo:#F2F2F2;--linea:#DDD8D2;--taupe:#C0B8AB;--arena:#E6E0DB;
+    --ok-bg:#E2F0D9;--ok:#385724;--mal-bg:#FBE5D6;--mal:#C00000;--amar-bg:#FFF2CC;--amar:#806000}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fondo);font-family:Calibri,"Segoe UI",system-ui,Arial,sans-serif;color:#1F2328}
+  header{background:var(--azul);color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:22px} header p{margin:4px 0 0;opacity:.85}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .paso{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+  .paso h2{margin:0 0 4px;font-size:17px;display:flex;gap:10px;align-items:center}
+  .num{background:var(--azul-osc);color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-size:14px}
+  .paso p{margin:4px 0 10px;color:#555;font-size:14px}
+  .zona{border:2px dashed var(--taupe);border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:#FAF8F6}
+  .zona.sobre{border-color:var(--azul);background:#EAF2FA}
+  ul.archivos{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+  ul.archivos li{padding:5px 0;border-bottom:1px solid var(--arena)}
+  input[type=password],input[type=url]{width:100%;padding:10px 12px;border:1px solid var(--linea);border-radius:10px;font-size:15px}
+  .fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button.btn{background:var(--azul);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;cursor:pointer}
+  button.btn.sec{background:var(--aqua);color:#08343A}
+  button:disabled{opacity:.5;cursor:default}
+  .aviso{border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}
+  .aviso.error{background:var(--mal-bg);color:var(--mal);font-weight:700}
+  .aviso.aviso{background:var(--amar-bg);color:var(--amar)}
+  .aviso.ok{background:var(--ok-bg);color:var(--ok)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+  th{background:var(--arena);text-align:left;padding:7px 8px;position:sticky;top:0}
+  td{padding:6px 8px;border-bottom:1px solid var(--arena)}
+  td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 12px}
+  .kpi{background:var(--fondo);border-radius:10px;padding:10px;text-align:center}
+  .kpi b{display:block;font-size:22px} .kpi span{font-size:12px;color:#666}
+  .oculto{display:none}
+</style>
+</head>
+<body>
+<header><h1>Generador de datos · Drops por cliente</h1><p>Arma el archivo <b>datos.enc.json</b> que lee la app de promotores. Todo se procesa en esta computadora: los Excel no se suben a ningún lado.</p></header>
+<main>
+  <div class="paso">
+    <h2><span class="num">1</span>Cargá los archivos del mes</h2>
+    <p>El universo de Chess (tal cual se descarga) y los archivos de acciones (BBD_DROPS_K_T, BBD_DROPS_AS, BBD_LATONES, BBD_REF_BASE…). Cada hoja = una acción, con el nombre de Chess en la pestaña y el "Detalle aplicado" en la columna A.</p>
+    <div class="zona" id="zona">Arrastrá los Excel acá o <u>tocá para elegirlos</u><input id="iArch" type="file" accept=".xlsx,.xls" multiple hidden></div>
+    <ul class="archivos" id="lArch"></ul>
+  </div>
+
+  <div class="paso">
+    <h2><span class="num">2</span>Estructura de promotores</h2>
+    <p>Se lee de la pestaña ESTRUCTURA publicada de BASES DE REFERENCIA. Si no se puede leer, se usan los nombres del universo.</p>
+    <input id="iEstr" type="url" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTUIoXPeYoyqKex2dd52Awnvu81rcS6yzHIDbM83NVl9FV2fc7oW4NcQQrmq4sh1Z4EcoUpjTvqsjoz/pub?gid=1249686167&single=true&output=csv">
+  </div>
+
+  <div class="paso">
+    <h2><span class="num">3</span>Contraseña de la app</h2>
+    <p>Es la que van a usar los promotores. Si la cambiás, todos la van a tener que volver a ingresar una vez.</p>
+    <div class="fila"><input id="iC1" type="password" placeholder="Contraseña"><input id="iC2" type="password" placeholder="Repetir contraseña"></div>
+  </div>
+
+  <div class="paso">
+    <h2><span class="num">4</span>Generar y controlar</h2>
+    <button class="btn" id="bGen" disabled>Generar</button>
+    <div id="res" class="oculto">
+      <div class="kpis" id="kpis"></div>
+      <div id="avisos"></div>
+      <button class="btn sec" id="bDesc">Descargar datos.enc.json</button>
+      <p>Después subí <b>datos.enc.json</b> al repositorio de GitHub (Add file → Upload files) reemplazando el anterior.</p>
+      <table><thead><tr><th>Segmento</th><th>Grupo</th><th>Tier / Drop</th><th>Acción (Chess)</th><th>Asigna por</th><th>Clientes</th><th>Escala</th></tr></thead><tbody id="tAcc"></tbody></table>
+    </div>
+  </div>
+</main>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+let archivos=[], salida=null;
+// Copia de respaldo de la pestaña ESTRUCTURA (dic 2026), por si no se puede leer la publicada
+const ESTRUCTURA_RESPALDO=[[1,'JUAN PABLO ARGUELLO','GUILLERMINA GARIS'],[2,'ENZO LOPEZ','GUILLERMINA GARIS'],[3,'GINA GIAMPORTONE','GUILLERMINA GARIS'],[4,'CECILIA CIULLINI','GUILLERMINA GARIS'],[5,'AGUSTIN GOMEZ','GUILLERMINA GARIS'],[6,'FACUNDO ESPECHE','EZEQUIEL CORTEZ'],[7,'MAURICIO GALDAMEZ','EZEQUIEL CORTEZ'],[8,'AGUSTIN PEREZ LAHOZ','EZEQUIEL CORTEZ'],[9,'GRACIANO GIANNONI','EZEQUIEL CORTEZ'],[10,'RENZO MASCIANGELO','EZEQUIEL CORTEZ'],[11,'LAUTARO VILLEGAS','EZEQUIEL CORTEZ'],[12,'FRANCO ROJAS','FEDERICO MAZA'],[13,'FRANCO SAEZ','FEDERICO MAZA'],[14,'GERARDO DIAZ','FEDERICO MAZA'],[15,'LEONARDO RODRIGUEZ','FEDERICO MAZA'],[16,'PABLO CARMONA','FEDERICO MAZA'],[17,'MARTINA ALESSI','FEDERICO MAZA'],[18,'DANIEL SEVILLA','FEDERICO MAZA']].map(([zona,promotor,spv])=>({zona,promotor,spv}));
+const zona=$('zona');
+zona.onclick=()=>$('iArch').click();
+$('iArch').onchange=e=>agregar(e.target.files);
+zona.ondragover=e=>{e.preventDefault();zona.classList.add('sobre')};
+zona.ondragleave=()=>zona.classList.remove('sobre');
+zona.ondrop=e=>{e.preventDefault();zona.classList.remove('sobre');agregar(e.dataTransfer.files)};
+function agregar(fl){
+  for(const f of fl){ archivos=archivos.filter(x=>x.name!==f.name); archivos.push(f); }
+  $('lArch').innerHTML=archivos.map(f=>'<li>📄 '+f.name+' · '+(f.size/1024).toFixed(0)+' KB</li>').join('');
+  $('bGen').disabled=!archivos.length;
+}
+async function leerLibro(f){
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  return {archivo:f.name,hojas:wb.SheetNames.map(n=>({nombre:n,filas:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})}))};
+}
+async function leerEstructura(url){
+  try{
+    const r=await fetch(url,{cache:'no-store'}); if(!r.ok) throw 0;
+    const filas=(await r.text()).trim().split(/\r?\n/).map(l=>l.split(','));
+    return filas.slice(1).filter(f=>f[0]!=='' && !isNaN(f[0])).map(f=>({zona:Number(f[0]),promotor:(f[1]||'').trim(),spv:(f[2]||'').trim()}));
+  }catch(e){ return null; }
+}
+$('bGen').onclick=async()=>{
+  const c1=$('iC1').value, c2=$('iC2').value;
+  if(c1.length<8){ alert('Usá una contraseña de al menos 8 caracteres.'); return; }
+  if(c1!==c2){ alert('Las contraseñas no coinciden.'); return; }
+  $('bGen').disabled=true; $('bGen').textContent='Procesando…';
+  try{
+    const libros=[]; for(const f of archivos) libros.push(await leerLibro(f));
+    const estr=await leerEstructura($('iEstr').value);
+    const base=DropsCore.construir(libros,estr||ESTRUCTURA_RESPALDO);
+    if(!estr) base.avisos.unshift({tipo:'aviso',msg:'No se pudo leer la ESTRUCTURA publicada: se usó la copia guardada en el generador (dic 2026). Si cambió la estructura, actualizala en generador.html.'});
+    salida=await DropsCore.cifrar(base,c1);
+    mostrar(base);
+  }catch(e){ alert('Error: '+e.message); }
+  finally{ $('bGen').disabled=false; $('bGen').textContent='Generar'; }
+};
+function mostrar(b){
+  const A=b.acciones; let ap=0,sc=0,sl=0;
+  b.clientes.forEach(c=>{ if(!c.a.some(i=>A[i].k==='S')) return; ap++; if(!c.a.some(i=>A[i].s==='CORE'))sc++; if(!c.a.some(i=>A[i].s==='LATONES'))sl++; });
+  $('kpis').innerHTML=[['Clientes',b.clientes.length],['Con acciones',ap],['Sin CORE',sc],['Sin LATONES',sl]].map(k=>'<div class="kpi"><b>'+k[1].toLocaleString('es-AR')+'</b><span>'+k[0]+'</span></div>').join('');
+  const errores=b.avisos.filter(a=>a.tipo==='error').length;
+  $('avisos').innerHTML=(errores?'':'<div class="aviso ok">Sin errores de lectura.</div>')+b.avisos.map(a=>'<div class="aviso '+a.tipo+'">'+a.msg.replace(/</g,'&lt;')+'</div>').join('');
+  $('tAcc').innerHTML=A.map(a=>'<tr><td>'+a.s+'</td><td>'+a.g+'</td><td>'+(a.t?'Tier '+a.t:a.d?'Drop '+a.d:'')+'</td><td>'+a.n+'</td><td>'+(a.k==='L'?'Listado':'Subcanal')+'</td><td class="n">'+a.q.toLocaleString('es-AR')+'</td><td>'+(a.e||'—')+'</td></tr>').join('');
+  $('res').classList.remove('oculto');
+}
+$('bDesc').onclick=()=>{
+  const blob=new Blob([JSON.stringify(salida)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='datos.enc.json'; a.click();
+};
+})();
+</script>
+</body>
+</html>
