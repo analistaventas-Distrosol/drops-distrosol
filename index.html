@@ -93,6 +93,7 @@
   .cuerpo b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cuerpo span{display:block;font-size:13px;color:var(--gris);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .flecha{color:var(--taupe);flex:none}
+  .sin-fan{font-style:normal;color:#A39C95}
   .ruta-num{width:46px;height:46px;border-radius:12px;background:var(--azul-osc);color:#fff;display:flex;flex-direction:column;
     align-items:center;justify-content:center;flex:none;line-height:1}
   .ruta-num small{font-size:10px;opacity:.8}
@@ -111,6 +112,15 @@
   .kpi strong{display:block;font-size:22px}
   .kpi span{font-size:12px;color:var(--gris)}
   .kpi.mal strong{color:var(--mal)}
+  button.kpi{font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  button.kpi span{line-height:1.2}
+  .kpi em{font-style:normal;font-size:11px;font-weight:600;color:var(--aqua-osc);margin-top:3px}
+  .kpi.activo{border:2px solid var(--azul);background:#EEF5FC}
+  .kpi.mal.activo{border-color:var(--mal);background:#FFF6F1}
+  .grupo-ruta{display:flex;align-items:center;gap:8px;margin-top:18px}
+  .grupo-ruta em{font-style:normal;margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none}
+  .ruta-mini{background:var(--azul-osc);color:#fff;border-radius:7px;padding:2px 7px;font-size:12px;letter-spacing:0}
+  .chip.ruta{background:#E7EEF8;color:var(--azul-osc)}
   .buscador{position:relative;margin-bottom:10px}
   .buscador input{width:100%;padding:12px 12px 12px 38px;border-radius:12px;border:1px solid var(--linea);font-size:16px;background:#fff}
   .buscador svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--gris)}
@@ -238,19 +248,19 @@ function estado(c){
 function etiquetaCore(c){
   const x=c.a.map(i=>A[i]).find(a=>a.s==='CORE');
   if(!x) return null;
-  return x.t?('CORE T'+x.t):'CORE';
+  return x.t?('CORE · Tier '+x.t):'CORE';
 }
 function etiquetaLat(c){
   const x=c.a.map(i=>A[i]).find(a=>a.s==='LATONES');
   if(!x) return null;
-  return x.d?('LATONES · drop '+x.d):'LATONES';
+  return x.d?('LATONES · Drop '+x.d):'LATONES';
 }
 function chipsCliente(c){
   const e=estado(c);
   if(!e.aplica) return '<span class="chip neu">Sin acciones para su subcanal</span>';
   const ec=etiquetaCore(c), el=etiquetaLat(c);
-  return (ec?'<span class="chip ok">'+esc(ec)+'</span>':'<span class="chip mal">Sin CORE</span>')+
-         (el?'<span class="chip ok">'+esc(el)+'</span>':'<span class="chip mal">Sin LATONES</span>');
+  return (ec?'<span class="chip ok">'+esc(ec)+'</span>':'<span class="chip mal">Sin drop en CORE</span>')+
+         (el?'<span class="chip ok">'+esc(el)+'</span>':'<span class="chip mal">Sin drop en LATONES</span>');
 }
 function contar(lista){
   let sc=0,sl=0;
@@ -280,7 +290,8 @@ function render(){
     return vistaPromotores();
   }
   if(p[0]==='p'&&p.length===2) return vistaRutas(Number(p[1]));
-  if(p[0]==='p'&&p.length===3) return vistaClientes(Number(p[1]),p[2]);
+  if(p[0]==='p'&&p.length===4&&p[2]==='cartera') return vistaClientes(Number(p[1]),null,p[3]);
+  if(p[0]==='p'&&p.length===3){ textoActual=''; return vistaClientes(Number(p[1]),p[2],'todos'); }
   if(p[0]==='c'&&p.length===2) return vistaCliente(p[1]);
   ir('#/');
 }
@@ -302,63 +313,78 @@ function vistaPromotores(){
   $('contenido').querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{guardar(LS_PROM,b.dataset.z);ir('#/p/'+b.dataset.z);});
 }
 
+const TXT={core:'Sin drop en CORE',lat:'Sin drop en LATONES'};
+function kpis(k,activo,link){
+  const caja=(m,num,txt,mal)=>'<button class="kpi'+(mal&&num?' mal':'')+(activo===m?' activo':'')+'" data-k="'+m+'">'+
+    '<strong>'+num+'</strong><span>'+txt+'</span>'+(link?'<em>Ver listado ›</em>':'')+'</button>';
+  return '<div class="resumen">'+caja('todos',k.n,'Clientes',false)+caja('core',k.sc,TXT.core,true)+caja('lat',k.sl,TXT.lat,true)+'</div>';
+}
+
 function vistaRutas(z){
   const pr=DB.promotores.find(x=>x.z===z); if(!pr) return ir('#/');
   guardar(LS_PROM,String(z));
   cabecera(titulo(pr.n),'Promotor '+z+(pr.s?' · SPV '+titulo(pr.s):''),false,true);
   const delProm=DB.clientes.filter(c=>c.z===z);
-  const tot=contar(delProm);
-  let h='<div class="resumen"><div class="kpi"><strong>'+tot.n+'</strong><span>Clientes</span></div>'+
-        '<div class="kpi'+(tot.sc?' mal':'')+'"><strong>'+tot.sc+'</strong><span>Sin CORE</span></div>'+
-        '<div class="kpi'+(tot.sl?' mal':'')+'"><strong>'+tot.sl+'</strong><span>Sin LATONES</span></div></div>';
+  let h='<div class="seccion">Tu cartera</div>'+kpis(contar(delProm),null,true);
   h+='<div class="seccion">Tus rutas</div>';
   pr.r.forEach(r=>{
     const k=contar(delProm.filter(c=>c.r===r.ruta));
     h+='<button class="tarjeta" data-r="'+esc(r.ruta)+'"><div class="ruta-num"><small>RUTA</small><strong>'+esc(r.ruta)+'</strong></div>'+
        '<div class="cuerpo"><b>'+esc(r.dias||('Ruta '+r.ruta))+'</b><span>'+k.n+' clientes</span>'+
-       '<div class="indicadores">'+(k.sc?'<span class="chip mal">'+k.sc+' sin CORE</span>':'<span class="chip ok">CORE completo</span>')+
-       (k.sl?'<span class="chip mal">'+k.sl+' sin LATONES</span>':'<span class="chip ok">LATONES completo</span>')+'</div></div>'+flecha+'</button>';
+       '<div class="indicadores">'+(k.sc?'<span class="chip mal">'+k.sc+' sin drop en CORE</span>':'<span class="chip ok">Todos con drop en CORE</span>')+
+       (k.sl?'<span class="chip mal">'+k.sl+' sin drop en LATONES</span>':'<span class="chip ok">Todos con drop en LATONES</span>')+'</div></div>'+flecha+'</button>';
   });
   $('contenido').innerHTML=h;
+  $('contenido').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>ir('#/p/'+z+'/cartera/'+b.dataset.k));
   $('contenido').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>ir('#/p/'+z+'/'+encodeURIComponent(b.dataset.r)));
 }
 
-let filtroActual='todos', textoActual='';
-function vistaClientes(z,ruta){
+let textoActual='';
+// ruta = '11'/'12'/... para una ruta; null = toda la cartera del promotor. modo = todos | core | lat
+function vistaClientes(z,ruta,modo){
   const pr=DB.promotores.find(x=>x.z===z); if(!pr) return ir('#/');
-  const rr=pr.r.find(r=>r.ruta===ruta);
-  cabecera('Ruta '+ruta+(rr&&rr.dias?' · '+rr.dias:''),titulo(pr.n),true,false);
-  const lista=DB.clientes.filter(c=>c.z===z&&c.r===ruta).sort((a,b)=>(a.o-b.o)||a.rs.localeCompare(b.rs));
+  let filtro=modo||'todos';
+  const diasDe=r=>{const x=pr.r.find(y=>y.ruta===r); return x&&x.dias?x.dias:'';};
+  const lista=DB.clientes.filter(c=>c.z===z&&(!ruta||c.r===ruta))
+    .sort((a,b)=>a.r.localeCompare(b.r)||(a.o-b.o)||a.rs.localeCompare(b.rs));
   const k=contar(lista);
-  $('contenido').innerHTML=
-    '<div class="resumen"><div class="kpi"><strong>'+k.n+'</strong><span>Clientes</span></div>'+
-    '<div class="kpi'+(k.sc?' mal':'')+'"><strong>'+k.sc+'</strong><span>Sin CORE</span></div>'+
-    '<div class="kpi'+(k.sl?' mal':'')+'"><strong>'+k.sl+'</strong><span>Sin LATONES</span></div></div>'+
+  const titulos={todos:'Toda tu cartera',core:TXT.core,lat:TXT.lat};
+  const ponerCabecera=()=>{
+    if(ruta) cabecera('Ruta '+ruta+(diasDe(ruta)?' · '+diasDe(ruta):''),titulo(pr.n),true,false);
+    else cabecera(titulos[filtro],titulo(pr.n)+' · todas las rutas',true,false);
+  };
+  ponerCabecera();
+  $('contenido').innerHTML=kpis(k,filtro,false)+
     '<div class="buscador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
     '<input id="iBuscar" type="search" placeholder="Buscar por nombre, código o calle" value="'+esc(textoActual)+'"></div>'+
-    '<div class="filtros">'+[['todos','Todos'],['core','Sin CORE'],['lat','Sin LATONES'],['falta','Sin CORE o LATONES']]
-      .map(f=>'<button class="filtro'+(filtroActual===f[0]?' activo':'')+'" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div>'+
     '<div id="lista"></div>';
   const pintar=()=>{
     const q=textoActual.trim().toUpperCase();
     const vis=lista.filter(c=>{
       const e=estado(c);
-      if(filtroActual==='core'&&!(e.aplica&&!e.core)) return false;
-      if(filtroActual==='lat'&&!(e.aplica&&!e.lat)) return false;
-      if(filtroActual==='falta'&&!(e.aplica&&(!e.core||!e.lat))) return false;
+      if(filtro==='core'&&!(e.aplica&&!e.core)) return false;
+      if(filtro==='lat'&&!(e.aplica&&!e.lat)) return false;
       return !q||c.c.includes(q)||c.rs.includes(q)||c.fa.includes(q)||c.d.includes(q);
     });
-    $('lista').innerHTML=vis.length?vis.map(c=>
-      '<button class="tarjeta" data-c="'+esc(c.c)+'"><div class="cuerpo">'+
-      '<b>'+esc(titulo(c.fa||c.rs))+'</b><span>'+esc(c.c)+' · '+esc(titulo(c.fa?c.rs:c.d))+'</span>'+
-      '<div class="indicadores">'+chipsCliente(c)+'</div></div>'+flecha+'</button>').join('')
-      :'<div class="vacio">No hay clientes con ese filtro.</div>';
+    let h='', rutaAnt=null;
+    vis.forEach(c=>{
+      if(!ruta&&c.r!==rutaAnt){
+        rutaAnt=c.r;
+        const n=vis.filter(x=>x.r===c.r).length;
+        h+='<div class="seccion grupo-ruta"><span class="ruta-mini">'+esc(c.r)+'</span>Ruta '+esc(c.r)+(diasDe(c.r)?' · '+esc(diasDe(c.r)):'')+'<em>'+n+' cliente'+(n>1?'s':'')+'</em></div>';
+      }
+      h+='<button class="tarjeta" data-c="'+esc(c.c)+'"><div class="cuerpo">'+
+        '<b>'+esc(c.c)+' · '+esc(titulo(c.rs))+'</b><span>'+(c.fa&&c.fa!==c.rs?esc(titulo(c.fa)):'<i class="sin-fan">Sin nombre de fantasía</i>')+'</span>'+
+        '<div class="indicadores">'+(ruta?'':'<span class="chip ruta">Ruta '+esc(c.r)+'</span>')+chipsCliente(c)+'</div></div>'+flecha+'</button>';
+    });
+    $('lista').innerHTML=h||'<div class="vacio">No hay clientes para mostrar.</div>';
     $('lista').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ir('#/c/'+encodeURIComponent(b.dataset.c)));
   };
   $('iBuscar').oninput=e=>{textoActual=e.target.value;pintar();};
-  $('contenido').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
-    filtroActual=b.dataset.f;
-    $('contenido').querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('activo',x===b));
+  $('contenido').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+    filtro=(filtro===b.dataset.k&&b.dataset.k!=='todos')?'todos':b.dataset.k;
+    $('contenido').querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('activo',x.dataset.k===filtro));
+    if(!ruta){ ponerCabecera(); history.replaceState(null,'','#/p/'+z+'/cartera/'+filtro); }
     pintar();
   });
   pintar();
@@ -367,9 +393,9 @@ function vistaClientes(z,ruta){
 function vistaCliente(cod){
   const c=DB.clientes.find(x=>x.c===cod); if(!c) return ir('#/');
   const pr=DB.promotores.find(x=>x.z===c.z);
-  cabecera(titulo(c.fa||c.rs),'Cliente '+c.c,true,false);
+  cabecera(c.c+' · '+titulo(c.rs),c.fa&&c.fa!==c.rs?titulo(c.fa):'Cliente '+c.c,true,false);
   const e=estado(c);
-  let h='<div class="ficha"><h2>'+esc(titulo(c.fa||c.rs))+'</h2><div class="sub">'+esc(c.fa?titulo(c.rs):'')+'</div><dl>'+
+  let h='<div class="ficha"><h2>'+esc(c.c)+' · '+esc(titulo(c.rs))+'</h2><div class="sub">'+(c.fa&&c.fa!==c.rs?esc(titulo(c.fa)):'')+'</div><dl>'+
         '<dt>Código</dt><dd>'+esc(c.c)+'</dd><dt>Domicilio</dt><dd>'+esc(titulo(c.d))+(c.l?' · '+esc(titulo(c.l)):'')+'</dd>'+
         '<dt>Subcanal</dt><dd>'+esc(c.sc)+' · '+esc(titulo(c.sd))+'</dd>'+
         '<dt>Ruta</dt><dd>'+esc(c.r)+(pr?' · '+esc(titulo(pr.n)):'')+(c.o?' · orden '+c.o:'')+'</dd></dl></div>';
@@ -395,7 +421,7 @@ function vistaCliente(cod){
       if(a.t) det='<span class="chip aqua">Tier '+a.t+'</span>';
       if(a.d) det='<span class="chip aqua">Drop '+a.d+' bulto'+(a.d>1?'s':'')+'</span>';
       const tramos=a.e?a.e.split('|').map(t=>'<span class="tramo">'+esc(t.trim())+'</span>').join(''):'';
-      h+='<div class="accion"><div class="fila"><div class="nom">'+esc(titulo(a.g))+'</div>'+det+'</div>'+
+      h+='<div class="accion"><div class="fila"><div class="nom">'+esc(a.g)+'</div>'+det+'</div>'+
          '<div class="chess">'+esc(a.n)+'</div>'+(tramos?'<div class="escala">'+tramos+'</div>':'')+'</div>';
     });
     h+='</div>';
