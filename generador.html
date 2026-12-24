@@ -47,7 +47,7 @@
 <main>
   <div class="paso">
     <h2><span class="num">1</span>Cargá los archivos del mes</h2>
-    <p>El universo de Chess (tal cual se descarga) y los archivos de acciones (BBD_DROPS_K_T, BBD_DROPS_AS, BBD_LATONES, BBD_REF_BASE…). Cada hoja = una acción, con el nombre de Chess en la pestaña y el "Detalle aplicado" en la columna A.</p>
+    <p>El <b>universo</b> de Chess (tal cual se descarga), los archivos de <b>acciones</b> (NUEVO ACCIONAMIENTO K+T…; cada hoja = una acción, con el nombre de Chess en la pestaña y el "Detalle aplicado" en A1, A2…) y la <b>revisión de tareas PTC</b> del mes. El generador reconoce cada archivo solo.</p>
     <div class="zona" id="zona">Arrastrá los Excel acá o <u>tocá para elegirlos</u><input id="iArch" type="file" accept=".xlsx,.xls" multiple hidden></div>
     <ul class="archivos" id="lArch"></ul>
   </div>
@@ -72,7 +72,9 @@
       <div id="avisos"></div>
       <button class="btn sec" id="bDesc">Descargar datos.enc.json</button>
       <p>Después subí <b>datos.enc.json</b> al repositorio de GitHub (Add file → Upload files) reemplazando el anterior.</p>
-      <table><thead><tr><th>Segmento</th><th>Grupo</th><th>Tier / Drop</th><th>Acción (Chess)</th><th>Asigna por</th><th>Clientes</th><th>Escala</th></tr></thead><tbody id="tAcc"></tbody></table>
+      <div id="ptc" style="margin:14px 0"></div>
+      <h3>Acciones leídas</h3>
+      <table><thead><tr><th>Segmento</th><th>Línea</th><th>Nombre para el promotor</th><th>Acción (Chess)</th><th>Asigna por</th><th>Clientes</th><th>Escala</th></tr></thead><tbody id="tAcc"></tbody></table>
     </div>
   </div>
 </main>
@@ -94,7 +96,7 @@ function agregar(fl){
   $('bGen').disabled=!archivos.length;
 }
 async function leerLibro(f){
-  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
   return {archivo:f.name,hojas:wb.SheetNames.map(n=>({nombre:n,filas:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})}))};
 }
 async function leerEstructura(url){
@@ -120,12 +122,28 @@ $('bGen').onclick=async()=>{
   finally{ $('bGen').disabled=false; $('bGen').textContent='Generar'; }
 };
 function mostrar(b){
-  const A=b.acciones; let ap=0,sc=0,sl=0;
-  b.clientes.forEach(c=>{ if(!c.a.some(i=>A[i].k==='S')) return; ap++; if(!c.a.some(i=>A[i].s==='CORE'))sc++; if(!c.a.some(i=>A[i].s==='LATONES'))sl++; });
-  $('kpis').innerHTML=[['Clientes',b.clientes.length],['Con acciones',ap],['Sin CORE',sc],['Sin LATONES',sl]].map(k=>'<div class="kpi"><b>'+k[1].toLocaleString('es-AR')+'</b><span>'+k[0]+'</span></div>').join('');
+  const A=b.acciones; let ap=0,sc=0;
+  b.clientes.forEach(c=>{ if(!c.a.some(i=>A[i].ca)) return; ap++; if(!c.a.some(i=>A[i].t))sc++; });
+  const ptcCli=b.clientes.filter(c=>c.p).length;
+  $('kpis').innerHTML=[['Clientes',b.clientes.length],['Con acciones K+T',ap],['Sin drop en CORE',sc],['Con tarea PTC',ptcCli]].map(k=>'<div class="kpi"><b>'+k[1].toLocaleString('es-AR')+'</b><span>'+k[0]+'</span></div>').join('');
   const errores=b.avisos.filter(a=>a.tipo==='error').length;
   $('avisos').innerHTML=(errores?'':'<div class="aviso ok">Sin errores de lectura.</div>')+b.avisos.map(a=>'<div class="aviso '+a.tipo+'">'+a.msg.replace(/</g,'&lt;')+'</div>').join('');
-  $('tAcc').innerHTML=A.map(a=>'<tr><td>'+a.s+'</td><td>'+a.g+'</td><td>'+(a.t?'Tier '+a.t:a.d?'Drop '+a.d:'')+'</td><td>'+a.n+'</td><td>'+(a.k==='L'?'Listado':'Subcanal')+'</td><td class="n">'+a.q.toLocaleString('es-AR')+'</td><td>'+(a.e||'—')+'</td></tr>').join('');
+  const fmt=t=>(t[1]==null?'desde '+t[0]:t[0]+' a '+t[1])+' → '+(typeof t[2]==='number'?t[2]+'%':t[2]);
+  $('tAcc').innerHTML=A.map(a=>'<tr><td>'+a.s+'</td><td>'+a.l+'</td><td>'+a.m+(a.b?'':' <i>(adicional)</i>')+'</td><td>'+a.n+'</td><td>'+(a.k==='L'?'Listado':'Subcanal')+'</td><td class="n">'+a.q.toLocaleString('es-AR')+'</td><td>'+(a.tr||[]).map(fmt).join(' · ')+'</td></tr>').join('');
+  // Control PTC
+  const cp=b.controlPTC||[]; window.__controlPTC=cp;
+  if(cp.length){
+    const cuenta=(m,ch,pt)=>cp.filter(r=>r.marca===m&&r.chess===ch&&(!pt||r.ptc===pt)).length;
+    const fila=m=>'<tr><td><b>'+m+'</b></td><td class="n">'+cuenta(m,'SI','CORRECTO')+'</td><td class="n">'+cuenta(m,'SI','INCORRECTO')+'</td><td class="n">'+cuenta(m,'SI','PENDIENTE')+'</td><td class="n" style="color:#C00000;font-weight:700">'+cuenta(m,'NO','CORRECTO')+'</td><td class="n">'+cuenta(m,'NO','INCORRECTO')+'</td></tr>';
+    $('ptc').innerHTML='<h3>Control PTC vs. listado de Chess (Extra Plan Bomba litro)</h3>'+
+      '<table><thead><tr><th>Marca</th><th>En Chess · PTC correcto</th><th>En Chess · PTC incorrecto</th><th>En Chess · sin revisar</th><th>NO en Chess · PTC correcto</th><th>NO en Chess · PTC incorrecto</th></tr></thead><tbody>'+fila('QUILMES')+fila('ANDES')+'</tbody></table>'+
+      '<p>En rojo: clientes con PTC correcto que <b>no</b> están habilitados en el listado de Chess (para revisar si hay que sumarlos). El detalle cliente por cliente está en el archivo de control.</p>'+
+      '<button class="btn sec" id="bPTC">Descargar control PTC (Excel)</button>';
+    $('bPTC').onclick=()=>{
+      const ws=XLSX.utils.json_to_sheet(cp.map(r=>({Cliente:Number(r.cliente),'Razón social':r.razon,Promotor:Number(r.promotor)||r.promotor,Marca:r.marca,'Habilitado en Chess':r.chess,'PTC':r.ptc,'Fecha revisión':r.fecha})));
+      const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Control PTC'); XLSX.writeFile(wb,'Control_PTC_vs_Chess.xlsx');
+    };
+  } else $('ptc').innerHTML='';
   $('res').classList.remove('oculto');
 }
 $('bDesc').onclick=()=>{

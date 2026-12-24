@@ -108,6 +108,7 @@
 
   /* Resumen ruta */
   .resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .resumen.dos{grid-template-columns:repeat(2,1fr)}
   .kpi{background:var(--blanco);border:1px solid var(--linea);border-radius:12px;padding:10px;text-align:center}
   .kpi strong{display:block;font-size:22px}
   .kpi span{font-size:12px;color:var(--gris)}
@@ -152,6 +153,16 @@
   .accion .chess{font-size:12px;color:var(--gris);margin-top:2px}
   .escala{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
   .tramo{font-size:12px;background:var(--fondo);border:1px solid var(--linea);border-radius:8px;padding:3px 7px}
+  .linea{padding:12px 14px;border-top:1px solid var(--linea)}
+  .segmento .cab+.linea{border-top:0}
+  .lin-tit{font-weight:800;font-size:15px;margin-bottom:6px}
+  .fila-acc{margin-top:6px}
+  .acc-nom{font-size:13px;font-weight:600;color:#5E5A57;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .fila-acc.adic .acc-nom{color:var(--aqua-osc)}
+  .fila-acc .escala,.total .escala{margin-top:4px}
+  .total{margin-top:10px;padding:9px 10px;border-radius:10px;background:var(--aqua-suave)}
+  .total .acc-nom{color:#0B5C63}
+  .tramo.fuerte{background:#fff;border-color:var(--aqua);font-weight:700;color:#0B5C63}
   .sin{padding:12px 14px;font-size:14px}
   .sin.mal{color:var(--mal);font-weight:700}
   .sin.neu{color:var(--gris)}
@@ -239,34 +250,45 @@ async function descifrar(archivo,clave){
 
 /* ---------- lógica de negocio ---------- */
 // Un cliente "aplica" si tiene al menos una acción por subcanal (K+T, AS o REF base).
-const aplica=c=>c.a.some(i=>A[i].k==='S');
-const tiene=(c,seg)=>c.a.some(i=>A[i].s===seg);
+// Un cliente "aplica" al K+T si tiene alguna acción base de canal (Value / AC por subcanal).
+const aplica=c=>c.a.some(i=>A[i].ca);
 function estado(c){
-  if(!aplica(c)) return {aplica:false,core:false,lat:false};
-  return {aplica:true,core:tiene(c,'CORE'),lat:tiene(c,'LATONES')};
+  if(!aplica(c)) return {aplica:false,core:false};
+  return {aplica:true,core:c.a.some(i=>A[i].t)};
 }
 function etiquetaCore(c){
-  const x=c.a.map(i=>A[i]).find(a=>a.s==='CORE');
-  if(!x) return null;
-  return x.t?('CORE · Tier '+x.t):'CORE';
-}
-function etiquetaLat(c){
-  const x=c.a.map(i=>A[i]).find(a=>a.s==='LATONES');
-  if(!x) return null;
-  return x.d?('LATONES · Drop '+x.d):'LATONES';
+  const x=c.a.map(i=>A[i]).find(a=>a.t);
+  return x?('CORE · Drop '+x.t):null;
 }
 function chipsCliente(c){
   const e=estado(c);
-  if(!e.aplica) return '<span class="chip neu">Sin acciones para su subcanal</span>';
-  const ec=etiquetaCore(c), el=etiquetaLat(c);
-  return (ec?'<span class="chip ok">'+esc(ec)+'</span>':'<span class="chip mal">Sin drop en CORE</span>')+
-         (el?'<span class="chip ok">'+esc(el)+'</span>':'<span class="chip mal">Sin drop en LATONES</span>');
+  if(!e.aplica) return '<span class="chip neu">Sin acciones K+T para su subcanal</span>';
+  const ec=etiquetaCore(c);
+  return ec?'<span class="chip ok">'+esc(ec)+'</span>':'<span class="chip mal">Sin drop en CORE</span>';
 }
 function contar(lista){
-  let sc=0,sl=0;
-  lista.forEach(c=>{const e=estado(c); if(e.aplica){ if(!e.core)sc++; if(!e.lat)sl++; }});
-  return {n:lista.length,sc,sl};
+  let sc=0;
+  lista.forEach(c=>{const e=estado(c); if(e.aplica&&!e.core) sc++;});
+  return {n:lista.length,sc};
 }
+const fmtN=x=>String(Math.round(x*100)/100).replace('.',',');
+const fmtP=v=>typeof v==='number'?fmtN(v)+'%':String(v);
+const tramoTxt=(t,mas)=>(t[1]==null?'desde '+fmtN(t[0])+' B':fmtN(t[0])+' a '+fmtN(t[1])+' B')+' → '+(mas&&typeof t[2]==='number'?'+':'')+fmtP(t[2]);
+// Suma base + adicionales de una misma línea y devuelve los tramos totales
+function totalTramos(accs){
+  const nums=accs.flatMap(a=>a.tr).filter(t=>typeof t[2]==='number'&&t[1]!=null);
+  const pts=Array.from(new Set(nums.flatMap(t=>[t[0],t[1]]))).sort((x,y)=>x-y);
+  const out=[];
+  for(let i=0;i<pts.length-1;i++){
+    const d=pts[i],h=pts[i+1];
+    const pct=nums.filter(t=>t[0]<=d&&h<=t[1]).reduce((s,t)=>s+t[2],0);
+    if(!pct) continue;
+    const ult=out[out.length-1];
+    if(ult&&ult[2]===pct&&ult[1]===d) ult[1]=h; else out.push([d,h,pct]);
+  }
+  return out;
+}
+const PTC_TXT={OK:['ok','PTC correcto'],MAL:['mal','PTC incorrecto'],PEND:['neu','PTC sin revisar']};
 
 /* ---------- navegación (hash) ---------- */
 function ir(ruta){ location.hash=ruta; }
@@ -313,11 +335,11 @@ function vistaPromotores(){
   $('contenido').querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{guardar(LS_PROM,b.dataset.z);ir('#/p/'+b.dataset.z);});
 }
 
-const TXT={core:'Sin drop en CORE',lat:'Sin drop en LATONES'};
+const TXT={core:'Sin drop en CORE'};
 function kpis(k,activo,link){
   const caja=(m,num,txt,mal)=>'<button class="kpi'+(mal&&num?' mal':'')+(activo===m?' activo':'')+'" data-k="'+m+'">'+
     '<strong>'+num+'</strong><span>'+txt+'</span>'+(link?'<em>Ver listado ›</em>':'')+'</button>';
-  return '<div class="resumen">'+caja('todos',k.n,'Clientes',false)+caja('core',k.sc,TXT.core,true)+caja('lat',k.sl,TXT.lat,true)+'</div>';
+  return '<div class="resumen dos">'+caja('todos',k.n,'Clientes',false)+caja('core',k.sc,TXT.core,true)+'</div>';
 }
 
 function vistaRutas(z){
@@ -331,8 +353,7 @@ function vistaRutas(z){
     const k=contar(delProm.filter(c=>c.r===r.ruta));
     h+='<button class="tarjeta" data-r="'+esc(r.ruta)+'"><div class="ruta-num"><small>RUTA</small><strong>'+esc(r.ruta)+'</strong></div>'+
        '<div class="cuerpo"><b>'+esc(r.dias||('Ruta '+r.ruta))+'</b><span>'+k.n+' clientes</span>'+
-       '<div class="indicadores">'+(k.sc?'<span class="chip mal">'+k.sc+' sin drop en CORE</span>':'<span class="chip ok">Todos con drop en CORE</span>')+
-       (k.sl?'<span class="chip mal">'+k.sl+' sin drop en LATONES</span>':'<span class="chip ok">Todos con drop en LATONES</span>')+'</div></div>'+flecha+'</button>';
+       '<div class="indicadores">'+(k.sc?'<span class="chip mal">'+k.sc+' sin drop en CORE</span>':'<span class="chip ok">Todos con drop en CORE</span>')+'</div></div>'+flecha+'</button>';
   });
   $('contenido').innerHTML=h;
   $('contenido').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>ir('#/p/'+z+'/cartera/'+b.dataset.k));
@@ -348,7 +369,7 @@ function vistaClientes(z,ruta,modo){
   const lista=DB.clientes.filter(c=>c.z===z&&(!ruta||c.r===ruta))
     .sort((a,b)=>a.r.localeCompare(b.r)||(a.o-b.o)||a.rs.localeCompare(b.rs));
   const k=contar(lista);
-  const titulos={todos:'Toda tu cartera',core:TXT.core,lat:TXT.lat};
+  const titulos={todos:'Toda tu cartera',core:TXT.core};
   const ponerCabecera=()=>{
     if(ruta) cabecera('Ruta '+ruta+(diasDe(ruta)?' · '+diasDe(ruta):''),titulo(pr.n),true,false);
     else cabecera(titulos[filtro],titulo(pr.n)+' · todas las rutas',true,false);
@@ -363,7 +384,6 @@ function vistaClientes(z,ruta,modo){
     const vis=lista.filter(c=>{
       const e=estado(c);
       if(filtro==='core'&&!(e.aplica&&!e.core)) return false;
-      if(filtro==='lat'&&!(e.aplica&&!e.lat)) return false;
       return !q||c.c.includes(q)||c.rs.includes(q)||c.fa.includes(q)||c.d.includes(q);
     });
     let h='', rutaAnt=null;
@@ -400,29 +420,44 @@ function vistaCliente(cod){
         '<dt>Subcanal</dt><dd>'+esc(c.sc)+' · '+esc(titulo(c.sd))+'</dd>'+
         '<dt>Ruta</dt><dd>'+esc(c.r)+(pr?' · '+esc(titulo(pr.n)):'')+(c.o?' · orden '+c.o:'')+'</dd></dl></div>';
   if(!e.aplica){
-    h+='<div class="alerta neu"><div><b>Sin acciones escalonadas para este subcanal</b>Los descuentos especiales y adicionales se van a sumar en una próxima versión.</div></div>';
-  }else if(!e.core||!e.lat){
-    const f=[]; if(!e.core)f.push('CORE'); if(!e.lat)f.push('LATONES');
-    h+='<div class="alerta mal"><div><b>No tiene drop de '+f.join(' ni de ')+'</b>Avisale a tu supervisor para revisar si corresponde asignarlo.</div></div>';
+    h+='<div class="alerta neu"><div><b>Sin acciones K+T para este subcanal</b>Las acciones de otros canales y los descuentos especiales se van a sumar en una próxima versión.</div></div>';
+  }else if(!e.core){
+    h+='<div class="alerta mal"><div><b>No tiene drop de CORE</b>Avisale a tu supervisor para revisar si corresponde asignarlo.</div></div>';
   }else{
-    h+='<div class="alerta ok"><div><b>Tiene drop de CORE y de LATONES</b></div></div>';
+    h+='<div class="alerta ok"><div><b>Tiene '+esc(etiquetaCore(c).replace('CORE · ','')+' de CORE')+'</b></div></div>';
   }
+  const mias=c.a.map(i=>A[i]).sort((x,y)=>(x.o||0)-(y.o||0));
   DB.segmentos.forEach(seg=>{
-    const acc=c.a.map(i=>A[i]).filter(a=>a.s===seg)
-      .sort((x,y)=>String(x.g).localeCompare(String(y.g)));
-    if(!acc.length && (seg==='OTRAS')) return;
-    h+='<div class="segmento"><div class="cab"><h3>'+seg+'</h3>'+(acc.length?'<span class="chip ok">'+acc.length+(acc.length>1?' acciones':' acción')+'</span>':'')+'</div>';
-    if(!acc.length){
-      const critico=e.aplica&&(seg==='CORE'||seg==='LATONES');
-      h+='<div class="sin '+(critico?'mal':'neu')+'">'+(critico?'Sin drop asignado':'No tiene acciones de este segmento')+'</div>';
-    }
-    acc.forEach(a=>{
-      let det='';
-      if(a.t) det='<span class="chip aqua">Tier '+a.t+'</span>';
-      if(a.d) det='<span class="chip aqua">Drop '+a.d+' bulto'+(a.d>1?'s':'')+'</span>';
-      const tramos=a.e?a.e.split('|').map(t=>'<span class="tramo">'+esc(t.trim())+'</span>').join(''):'';
-      h+='<div class="accion"><div class="fila"><div class="nom">'+esc(a.g)+'</div>'+det+'</div>'+
-         '<div class="chess">'+esc(a.n)+'</div>'+(tramos?'<div class="escala">'+tramos+'</div>':'')+'</div>';
+    const acc=mias.filter(a=>a.s===seg);
+    const critico=seg==='CORE'&&e.aplica&&!e.core;
+    if(!acc.length&&!critico) return;
+    h+='<div class="segmento"><div class="cab"><h3>'+seg+'</h3></div>';
+    if(critico) h+='<div class="sin mal">Sin drop de CORE asignado</div>';
+    const lineas=[]; acc.forEach(a=>{ if(!lineas.includes(a.l)) lineas.push(a.l); });
+    lineas.forEach(lin=>{
+      const la=acc.filter(a=>a.l===lin);
+      const base=la.filter(a=>a.b), adic=la.filter(a=>!a.b);
+      h+='<div class="linea"><div class="lin-tit">'+esc(lin)+'</div>';
+      base.forEach(a=>{
+        h+='<div class="fila-acc"><div class="acc-nom">'+(a.m!==lin?esc(a.m):'Escala')+'</div>'+
+           '<div class="escala">'+(a.tr.length?a.tr.map(t=>'<span class="tramo">'+esc(tramoTxt(t,false))+'</span>').join(''):'<span class="tramo">Escala a confirmar con tu supervisor</span>')+'</div></div>';
+      });
+      adic.forEach(a=>{
+        let est='';
+        if(a.pt){
+          const r=c.p&&c.p[a.pt==='QUILMES'?'Q':'A'];
+          const x=r?PTC_TXT[r.e]:['neu','Sin tarea PTC este mes'];
+          est='<span class="chip '+x[0]+'">'+x[1]+(r&&r.f?' · '+esc(r.f.split('-').reverse().slice(0,2).join('/')):'')+'</span>';
+        }
+        h+='<div class="fila-acc adic"><div class="acc-nom">'+(base.length?'+ ':'')+esc(a.m)+est+'</div>'+
+           '<div class="escala">'+a.tr.map(t=>'<span class="tramo">'+esc(tramoTxt(t,base.length>0))+'</span>').join('')+'</div></div>';
+      });
+      if(base.length&&adic.length&&base.some(a=>a.su)){
+        const tot=totalTramos(la);
+        h+='<div class="total"><div class="acc-nom">Total por tramo</div><div class="escala">'+
+           tot.map(t=>'<span class="tramo fuerte">'+esc(tramoTxt(t,false))+'</span>').join('')+'</div></div>';
+      }
+      h+='</div>';
     });
     h+='</div>';
   });
